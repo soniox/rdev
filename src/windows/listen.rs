@@ -8,7 +8,9 @@ use winapi::{
         basetsd::ULONG_PTR,
         minwindef::{LPARAM, LRESULT, WPARAM},
     },
-    um::winuser::{CallNextHookEx, GetMessageA, HC_ACTION, PKBDLLHOOKSTRUCT, PMOUSEHOOKSTRUCT},
+    um::winuser::{
+        CallNextHookEx, GetMessageA, HC_ACTION, MSG, PKBDLLHOOKSTRUCT, PMOUSEHOOKSTRUCT,
+    },
 };
 
 static mut GLOBAL_CALLBACK: Option<Box<dyn FnMut(Event)>> = None;
@@ -71,7 +73,11 @@ where
             set_mouse_hook(raw_callback_mouse)?;
         }
 
-        GetMessageA(null_mut(), null_mut(), 0, 0);
+        // A NULL MSG pointer crashes as soon as any message reaches this
+        // thread, and one GetMessageA call returns after the first message.
+        // Pump until WM_QUIT (0) or an error (-1).
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageA(&mut msg, null_mut(), 0, 0) > 0 {}
     }
     Ok(())
 }
